@@ -218,7 +218,7 @@ func (s *S3Bucket) Delete(ctx context.Context, k ds.Key) error {
 
 func (s *S3Bucket) Query(ctx context.Context, q dsq.Query) (dsq.Results, error) {
 	log.Debugf("query: %+v", q)
-	if q.Orders != nil || q.Filters != nil {
+	if len(q.Orders) > 0 || len(q.Filters) > 0 {
 		err := fmt.Errorf("s3ds: filters or orders are not supported")
 		log.Error(err)
 		return nil, err
@@ -261,14 +261,14 @@ func (s *S3Bucket) Query(ctx context.Context, q dsq.Query) (dsq.Results, error) 
 
 			// Do we need to fetch the next page of results?
 			for index >= len(resp.Contents) {
-				if !aws.BoolValue(resp.IsTruncated) {
+				if !aws.BoolValue(resp.IsTruncated) || resp.NextContinuationToken == nil {
 					log.Debug("query: end of results")
 					return dsq.Result{}, false
 				}
 
 				index = 0
 				listInput.ContinuationToken = resp.NextContinuationToken
-				log.Debugf("query: fetching next page with token %s", *resp.NextContinuationToken)
+				log.Debugf("query: fetching next page with token %s", aws.StringValue(resp.NextContinuationToken))
 				resp, err = s.S3.ListObjectsV2WithContext(ctx, listInput)
 				if err != nil {
 					log.Errorf("query: list objects error on next page: %v", err)
